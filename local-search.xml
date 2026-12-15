@@ -23,30 +23,11 @@
   
   
   <entry>
-    <title>jvm-16-Java对象的表示oop</title>
-    <link href="/2026/10/03/java/jvm-16-Java%E5%AF%B9%E8%B1%A1%E7%9A%84%E8%A1%A8%E7%A4%BAoop/"/>
-    <url>/2026/10/03/java/jvm-16-Java%E5%AF%B9%E8%B1%A1%E7%9A%84%E8%A1%A8%E7%A4%BAoop/</url>
-    
-    <content type="html"><![CDATA[<p>Java对象用oop表示，在Java创建对象的时候创建</p><p>在Java应用程序运行过程中每创建一个Java对象，在Hotspot VM内部都会创建一个oop实例来表示Java对象</p><div id="gitalk-container"></div><script src="https://cdn.bootcss.com/blueimp-md5/2.12.0/js/md5.min.js"></script><link rel="stylesheet" href="https://unpkg.com/gitalk/dist/gitalk.css"><script src="https://unpkg.com/gitalk/dist/gitalk.min.js"></script><script>var gitalkConfig = {"clientID":"7045d14418805a2028d8","clientSecret":"1631bb54c4a78f35ba07c1d35af98e8057babde9","repo":"Bannirui.github.io","owner":"Bannirui","admin":"Bannirui","distractionFreeMode":false};    gitalkConfig.id = md5(location.pathname);var gitalk = new Gitalk(gitalkConfig);    gitalk.render("gitalk-container");    </script>]]></content>
-    
-    
-    <categories>
-      
-      <category>jvm</category>
-      
-    </categories>
-    
-    
-  </entry>
-  
-  
-  
-  <entry>
     <title>jvm-15-Hotspot的oop-Klass二分模型</title>
     <link href="/2026/10/03/java/jvm-15-Hotspot%E7%9A%84oop-Klass%E4%BA%8C%E5%88%86%E6%A8%A1%E5%9E%8B/"/>
     <url>/2026/10/03/java/jvm-15-Hotspot%E7%9A%84oop-Klass%E4%BA%8C%E5%88%86%E6%A8%A1%E5%9E%8B/</url>
     
-    <content type="html"><![CDATA[<p>HotSpot采用oop-Klass模型表示Java的对象，oop指向对象，Klass表示对象的具体类型</p><p>为了不想每个对象都含有vtable，就把对象模型一拆为二</p><ul><li>oop中不包含任何虚函数，自然就没有了虚函数表 <a href="/2026/10/03/java/jvm-16-Java%E5%AF%B9%E8%B1%A1%E7%9A%84%E8%A1%A8%E7%A4%BAoop/" title="jvm-16-Java对象的表示oop">jvm-16-Java对象的表示oop</a></li><li>Klass中含有虚函数表，进行方法的分发 <a href="/2026/09/24/java/jvm-09-Java%E7%B1%BB%E7%9A%84%E8%A1%A8%E7%A4%BAKlass/" title="jvm-09-Klass">jvm-09-Klass</a></li></ul><div id="gitalk-container"></div><script src="https://cdn.bootcss.com/blueimp-md5/2.12.0/js/md5.min.js"></script><link rel="stylesheet" href="https://unpkg.com/gitalk/dist/gitalk.css"><script src="https://unpkg.com/gitalk/dist/gitalk.min.js"></script><script>var gitalkConfig = {"clientID":"7045d14418805a2028d8","clientSecret":"1631bb54c4a78f35ba07c1d35af98e8057babde9","repo":"Bannirui.github.io","owner":"Bannirui","admin":"Bannirui","distractionFreeMode":false};    gitalkConfig.id = md5(location.pathname);var gitalk = new Gitalk(gitalkConfig);    gitalk.render("gitalk-container");    </script>]]></content>
+    <content type="html"><![CDATA[<p>HotSpot采用oop-Klass模型表示Java的对象，oop指向对象，Klass表示对象的具体类型</p><p>为了不想每个对象都含有vtable，就把对象模型一拆为二</p><ul><li>oop中不包含任何虚函数，自然就没有了虚函数表，oop就是oopDesc实例，描述的是java对象的对象头</li><li>Klass中含有虚函数表，进行方法的分发 <a href="/2026/09/24/java/jvm-09-Java%E7%B1%BB%E7%9A%84%E8%A1%A8%E7%A4%BAKlass/" title="jvm-09-Java类的表示Klass">jvm-09-Java类的表示Klass</a></li></ul><h2 id="1-对象头oopDesc"><a href="#1-对象头oopDesc" class="headerlink" title="1 对象头oopDesc"></a>1 对象头oopDesc</h2><p>Java对象用oop表示，在Java创建对象的时候创建</p><p>在Java应用程序运行过程中每创建一个Java对象，在Hotspot VM内部都会创建一个oop实例来表示Java对象</p><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-comment">// header=mark+klass 占16字节</span><br><span class="hljs-keyword">class</span> <span class="hljs-title class_">oopDesc</span> &#123;<br>  <span class="hljs-keyword">friend</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">VMStructs</span>;<br>  <span class="hljs-keyword">friend</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">JVMCIVMStructs</span>;<br> <span class="hljs-keyword">private</span>:<br>  <span class="hljs-comment">// 占8字节</span><br>  <span class="hljs-keyword">volatile</span> markWord _mark;<br>  <span class="hljs-keyword">union</span> <span class="hljs-title class_">_metadata</span> &#123;<br>    <span class="hljs-comment">// 占8字节</span><br>    Klass*      _klass;<br>    narrowKlass _compressed_klass;<br>  &#125; _metadata;<br></code></pre></td></tr></table></figure><p>整个oopDesc就两个重要的东西<code>mark</code>和<code>metadata</code>，mark下面会讲，metadata就是之前的klass</p><p>因此，对于java对象而言，内存布局也就徐徐展开了</p><ul><li>header里面的mark用一个字的内存记录一些重要信息</li><li>header里面的metadata就是klass负责知道有哪些字段以及这些字段的相对偏移</li><li>在header后面铺开的内存就是真正字段对应的值是多少</li></ul><h2 id="2-MarkWord"><a href="#2-MarkWord" class="headerlink" title="2 MarkWord"></a>2 MarkWord</h2><p>通过1个字表示java对象的头信息，表示的信息包括</p><ul><li>哈希码</li><li>GC分代年龄</li><li>偏向锁标记</li><li>线程持有的锁</li><li>偏向线程id</li><li>偏向时间戳</li></ul><p>java对象在不同的锁状态下的MarkWord各个位的含义</p><img src="/2026/10/03/java/jvm-15-Hotspot%E7%9A%84oop-Klass%E4%BA%8C%E5%88%86%E6%A8%A1%E5%9E%8B/1797321781.png" class=""><h2 id="3-java对象的内存布局"><a href="#3-java对象的内存布局" class="headerlink" title="3 java对象的内存布局"></a>3 java对象的内存布局</h2><img src="/2026/10/03/java/jvm-15-Hotspot%E7%9A%84oop-Klass%E4%BA%8C%E5%88%86%E6%A8%A1%E5%9E%8B/1797322004.png" class=""><p>java数组对象跟java对象的内存布局唯一不同就是数组对象的对象头中还会存储数组的长度</p><div id="gitalk-container"></div><script src="https://cdn.bootcss.com/blueimp-md5/2.12.0/js/md5.min.js"></script><link rel="stylesheet" href="https://unpkg.com/gitalk/dist/gitalk.css"><script src="https://unpkg.com/gitalk/dist/gitalk.min.js"></script><script>var gitalkConfig = {"clientID":"7045d14418805a2028d8","clientSecret":"1631bb54c4a78f35ba07c1d35af98e8057babde9","repo":"Bannirui.github.io","owner":"Bannirui","admin":"Bannirui","distractionFreeMode":false};    gitalkConfig.id = md5(location.pathname);var gitalk = new Gitalk(gitalkConfig);    gitalk.render("gitalk-container");    </script>]]></content>
     
     
     <categories>
